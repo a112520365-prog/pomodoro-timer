@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>番茄鐘計時器</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+    }
+
+    .soft-shadow {
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.08);
+    }
+
+    .btn-shadow {
+      box-shadow: 0 8px 18px rgba(0, 0, 0, 0.08);
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-stone-100 text-stone-800">
+  <main class="min-h-screen flex items-center justify-center p-6">
+    <section class="w-full max-w-xl rounded-3xl bg-white/90 soft-shadow border border-stone-200 p-6 sm:p-8">
+      <div class="text-center mb-8">
+        <p class="text-sm tracking-[0.2em] uppercase text-stone-500 mb-3">Pomodoro Timer</p>
+        <h1 class="text-3xl sm:text-4xl font-semibold text-stone-800">番茄鐘工作計時器</h1>
+        <p class="mt-3 text-stone-500 text-sm sm:text-base">用簡單的節奏，幫你把專注留給真正重要的事。</p>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-8">
+        <button
+          id="focusBtn"
+          class="mode-btn rounded-2xl border border-stone-300 bg-stone-50 px-5 py-4 text-lg font-medium text-stone-800 transition duration-200 hover:-translate-y-0.5 hover:bg-stone-200 hover:btn-shadow active:translate-y-0"
+          data-minutes="25"
+          data-label="專注"
+        >
+          25 分鐘專注
+        </button>
+        <button
+          id="breakBtn"
+          class="mode-btn rounded-2xl border border-stone-300 bg-stone-50 px-5 py-4 text-lg font-medium text-stone-800 transition duration-200 hover:-translate-y-0.5 hover:bg-stone-200 hover:btn-shadow active:translate-y-0"
+          data-minutes="5"
+          data-label="休息"
+        >
+          5 分鐘休息
+        </button>
+      </div>
+
+      <div class="rounded-3xl bg-stone-900 text-stone-100 py-10 px-6 text-center mb-8">
+        <div id="statusText" class="text-sm tracking-[0.25em] uppercase text-stone-400 mb-3">尚未開始</div>
+        <div id="timeDisplay" class="text-6xl sm:text-7xl font-semibold tabular-nums tracking-wide">25:00</div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <button
+          id="startPauseBtn"
+          class="rounded-2xl bg-stone-800 px-5 py-4 text-lg font-medium text-white transition duration-200 hover:-translate-y-0.5 hover:bg-stone-700 hover:btn-shadow active:translate-y-0"
+        >
+          開始
+        </button>
+        <button
+          id="resetBtn"
+          class="rounded-2xl border border-stone-300 bg-white px-5 py-4 text-lg font-medium text-stone-800 transition duration-200 hover:-translate-y-0.5 hover:bg-stone-100 hover:btn-shadow active:translate-y-0"
+        >
+          重置
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <audio id="alarmSound" preload="auto" src="https://actions.google.com/sounds/v1/alarms/digital_watch_alarm_long.ogg"></audio>
+
+  <script>
+    const DEFAULT_TITLE = "番茄鐘計時器";
+    const focusSeconds = 25 * 60;
+    const breakSeconds = 5 * 60;
+
+    let selectedMode = "專注";
+    let selectedDuration = focusSeconds;
+    let remainingSeconds = focusSeconds;
+    let timer = null;
+    let isRunning = false;
+
+    const timeDisplay = document.getElementById("timeDisplay");
+    const statusText = document.getElementById("statusText");
+    const startPauseBtn = document.getElementById("startPauseBtn");
+    const resetBtn = document.getElementById("resetBtn");
+    const focusBtn = document.getElementById("focusBtn");
+    const breakBtn = document.getElementById("breakBtn");
+    const modeButtons = document.querySelectorAll(".mode-btn");
+    const alarmSound = document.getElementById("alarmSound");
+
+    function formatTime(totalSeconds) {
+      const minutes = Math.floor(totalSeconds / 60);
+      const seconds = totalSeconds % 60;
+      return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+    }
+
+    function updateTitle() {
+      document.title = isRunning
+        ? `${formatTime(remainingSeconds)}｜${selectedMode}`
+        : `${formatTime(remainingSeconds)}｜${DEFAULT_TITLE}`;
+    }
+
+    function updateDisplay() {
+      timeDisplay.textContent = formatTime(remainingSeconds);
+      statusText.textContent = isRunning ? `${selectedMode}中` : `${selectedMode}模式`;
+      updateTitle();
+    }
+
+    function stopTimer() {
+      if (timer) {
+        clearInterval(timer);
+        timer = null;
+      }
+      isRunning = false;
+      startPauseBtn.textContent = "開始";
+      updateDisplay();
+    }
+
+    function highlightActiveMode(activeButton) {
+      modeButtons.forEach((button) => {
+        button.classList.remove("bg-stone-800", "text-white", "border-stone-800");
+        button.classList.add("bg-stone-50", "text-stone-800", "border-stone-300");
+      });
+
+      activeButton.classList.remove("bg-stone-50", "text-stone-800", "border-stone-300");
+      activeButton.classList.add("bg-stone-800", "text-white", "border-stone-800");
+    }
+
+    function switchMode(minutes, label, button) {
+      stopTimer();
+      selectedMode = label;
+      selectedDuration = minutes * 60;
+      remainingSeconds = selectedDuration;
+      highlightActiveMode(button);
+      updateDisplay();
+    }
+
+    function playAlarm() {
+      alarmSound.currentTime = 0;
+      alarmSound.play().catch(() => {
+        console.log("提示音播放失敗，可能是瀏覽器自動播放限制。");
+      });
+    }
+
+    function startTimer() {
+      if (isRunning) return;
+
+      isRunning = true;
+      startPauseBtn.textContent = "暫停";
+      updateDisplay();
+
+      timer = setInterval(() => {
+        if (remainingSeconds > 0) {
+          remainingSeconds -= 1;
+          updateDisplay();
+        } else {
+          stopTimer();
+          statusText.textContent = `${selectedMode}完成`;
+          document.title = `00:00｜${selectedMode}完成`;
+          playAlarm();
+        }
+      }, 1000);
+    }
+
+    function toggleStartPause() {
+      if (isRunning) {
+        stopTimer();
+      } else {
+        startTimer();
+      }
+    }
+
+    function resetTimer() {
+      stopTimer();
+      remainingSeconds = selectedDuration;
+      updateDisplay();
+    }
+
+    focusBtn.addEventListener("click", () => switchMode(25, "專注", focusBtn));
+    breakBtn.addEventListener("click", () => switchMode(5, "休息", breakBtn));
+    startPauseBtn.addEventListener("click", toggleStartPause);
+    resetBtn.addEventListener("click", resetTimer);
+
+    highlightActiveMode(focusBtn);
+    updateDisplay();
+  </script>
+</body>
+</html>
